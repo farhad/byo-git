@@ -77,8 +77,15 @@ func Head(gitDir string) (string, error) {
 	return strings.TrimSpace(string(id)), err
 }
 
-// Create wraps a tree in a commit whose parent is the current HEAD, then moves the branch.
+// Create wraps a tree in a commit whose parent is the current HEAD, then moves the branch HEAD names.
+// On a detached HEAD there is no branch, so HEAD itself takes the new commit.
 func Create(gitDir, tree, message string, who Signature) (string, error) {
+	headPath := filepath.Join(gitDir, "HEAD")
+	raw, err := os.ReadFile(headPath)
+	if err != nil {
+		return "", err
+	}
+	ref, symbolic := strings.CutPrefix(strings.TrimSpace(string(raw)), "ref: ")
 	parent, err := Head(gitDir)
 	if err != nil {
 		return "", err
@@ -91,10 +98,8 @@ func Create(gitDir, tree, message string, who Signature) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	head, err := os.ReadFile(filepath.Join(gitDir, "HEAD"))
-	if err != nil {
-		return "", err
+	if !symbolic {
+		return id, os.WriteFile(headPath, []byte(id+"\n"), 0o644)
 	}
-	ref, _ := strings.CutPrefix(strings.TrimSpace(string(head)), "ref: ")
 	return id, UpdateRef(gitDir, ref, id)
 }

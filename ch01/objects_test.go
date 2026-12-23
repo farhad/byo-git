@@ -42,16 +42,25 @@ func TestRealGitReadsBlob(t *testing.T) {
 	gitcheck.Git(t, dir, "fsck", "--strict")
 }
 
-// Writing the same bytes twice must not fail, because the second write finds a read-only object.
-func TestWriteTwice(t *testing.T) {
+// Writing identical content again must leave the stored file alone: the early return skips the rewrite.
+func TestWriteTwiceLeavesFileUntouched(t *testing.T) {
 	gitDir := filepath.Join(t.TempDir(), ".git")
 	Init(gitDir)
-	a, _ := Write(gitDir, "blob", []byte("same"))
-	b, err := Write(gitDir, "blob", []byte("same"))
-	if err != nil || a != b {
-		t.Fatalf("second write: %s %s %v", a, b, err)
-	}
-	if _, err := os.Stat(filepath.Join(gitDir, "objects", a[:2], a[2:])); err != nil {
+	id, _ := Write(gitDir, "blob", []byte("same"))
+	path := filepath.Join(gitDir, "objects", id[:2], id[2:])
+	before, err := os.Stat(path)
+	if err != nil {
 		t.Fatal(err)
+	}
+	again, err := Write(gitDir, "blob", []byte("same"))
+	if err != nil || again != id {
+		t.Fatalf("second write: %s %v", again, err)
+	}
+	after, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(before, after) {
+		t.Error("second Write replaced the object file instead of returning early")
 	}
 }

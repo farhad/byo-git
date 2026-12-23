@@ -51,11 +51,17 @@ func WriteTree(gitDir string, entries []Entry) (string, error) {
 	return objects.Write(gitDir, "tree", data)
 }
 
-// Snapshot stores every file under dir as a blob and every directory as a tree, and returns the root tree's name.
+// Snapshot stores every regular file under dir as a blob and every directory as a tree, and returns the root tree's name. As git does, it records only the owner's execute bit and leaves out empty folders; unlike git add -A it skips symlinks and ignores .gitignore.
 func Snapshot(gitDir, dir string) (string, error) {
+	id, _, err := snapshot(gitDir, dir)
+	return id, err
+}
+
+// snapshot also returns how many entries the tree holds, so the caller can leave out empty folders as git does.
+func snapshot(gitDir, dir string) (string, int, error) {
 	infos, err := os.ReadDir(dir)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	var entries []Entry
 	for _, info := range infos {
@@ -65,26 +71,29 @@ func Snapshot(gitDir, dir string) (string, error) {
 		path := filepath.Join(dir, info.Name())
 		switch {
 		case info.IsDir():
-			id, err := Snapshot(gitDir, path)
+			id, n, err := snapshot(gitDir, path)
 			if err != nil {
-				return "", err
+				return "", 0, err
 			}
-			entries = append(entries, Entry{"40000", info.Name(), id})
+			if n > 0 {
+				entries = append(entries, Entry{"40000", info.Name(), id})
+			}
 		case info.Type().IsRegular():
 			data, err := os.ReadFile(path)
 			if err != nil {
-				return "", err
+				return "", 0, err
 			}
 			id, err := objects.Write(gitDir, "blob", data)
 			if err != nil {
-				return "", err
+				return "", 0, err
 			}
 			mode := "100644"
-			if st, err := info.Info(); err == nil && st.Mode()&0o111 != 0 {
+			if st, err := info.Info(); err == nil && st.Mode()&0o100 != 0 {
 				mode = "100755"
 			}
 			entries = append(entries, Entry{mode, info.Name(), id})
 		}
 	}
-	return WriteTree(gitDir, entries)
+	id, err := WriteTree(gitDir, entries)
+	return id, len(entries), err
 }

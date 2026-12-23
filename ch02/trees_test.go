@@ -31,6 +31,11 @@ func TestRealGitListsTree(t *testing.T) {
 	write(t, work, "foo.txt", "file\n", 0o644)
 	write(t, work, "foo/a.txt", "in dir\n", 0o644)
 	write(t, work, "foo/deep/b.txt", "deeper\n", 0o644)
+	// Git looks only at the owner's execute bit, and never records an empty folder.
+	write(t, work, "group.sh", "x\n", 0o645)
+	if err := os.MkdirAll(filepath.Join(work, "empty/inner"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	gitDir := filepath.Join(work, ".git")
 	if err := objects.Init(gitDir); err != nil {
@@ -47,11 +52,11 @@ func TestRealGitListsTree(t *testing.T) {
 		f := strings.Fields(line)
 		shape = append(shape, f[0]+" "+f[1]+" "+f[3])
 	}
-	want := []string{"100644 blob README.md", "100644 blob foo.txt", "040000 tree foo", "100755 blob run.sh"}
+	want := []string{"100644 blob README.md", "100644 blob foo.txt", "040000 tree foo", "100644 blob group.sh", "100755 blob run.sh"}
 	if strings.Join(shape, "|") != strings.Join(want, "|") {
 		t.Errorf("git ls-tree = %v, want %v", shape, want)
 	}
-	if got := gitcheck.Git(t, work, "ls-tree", "-r", "--name-only", root); got != "README.md\nfoo.txt\nfoo/a.txt\nfoo/deep/b.txt\nrun.sh\n" {
+	if got := gitcheck.Git(t, work, "ls-tree", "-r", "--name-only", root); got != "README.md\nfoo.txt\nfoo/a.txt\nfoo/deep/b.txt\ngroup.sh\nrun.sh\n" {
 		t.Errorf("git ls-tree -r = %q", got)
 	}
 

@@ -63,3 +63,31 @@ func TestCommitNameMatchesGit(t *testing.T) {
 		t.Errorf("our commit = %s, git commit-tree = %s", id, real)
 	}
 }
+
+// Create on a detached HEAD moves HEAD itself and writes no stray file named after the commit.
+func TestCreateOnDetachedHead(t *testing.T) {
+	work := t.TempDir()
+	gitDir := filepath.Join(work, ".git")
+	objects.Init(gitDir)
+	os.WriteFile(filepath.Join(work, "a.txt"), []byte("one\n"), 0o644)
+	tree, _ := trees.Snapshot(gitDir, work)
+	first, _ := Create(gitDir, tree, "first", ada)
+	if err := os.WriteFile(filepath.Join(gitDir, "HEAD"), []byte(first+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := Create(gitDir, tree, "second", ada)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, _ := os.ReadFile(filepath.Join(gitDir, "HEAD"))
+	if strings.TrimSpace(string(head)) != second {
+		t.Errorf("HEAD = %q, want %s", head, second)
+	}
+	if _, err := os.Stat(filepath.Join(gitDir, second)); err == nil {
+		t.Errorf("stray file .git/%s", second)
+	}
+	if got := gitcheck.Git(t, work, "log", "--format=%s"); got != "second\nfirst\n" {
+		t.Errorf("git log = %q", got)
+	}
+}
