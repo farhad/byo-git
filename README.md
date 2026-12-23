@@ -1,9 +1,15 @@
-# Build your own Git: reference code
+# byo-git
 
-Go reference code for the Build your own Git series. One folder per chapter, each with a test that runs the real `git` against what the code wrote.
+Go reference code for [Build your own Git](https://boredgoose.ca/build-your-own/git/), a series on boredgoose.ca that rebuilds Git's storage one chapter at a time. Each chapter ends in a check where the real `git` reads what the code wrote.
+
+| Folder | Chapter | Real-git check |
+|---|---|---|
+| `ch01` | Objects | `git cat-file -p` reads the blob |
+| `ch02` | Trees | `git ls-tree` lists the directory; `git write-tree` gives the same name |
+| `ch03` | Commits | `git log` shows the history; `git commit-tree` gives the same name |
+
+Run every chapter's test:
 
     go test ./...
 
-Needs Go and `git` on the path. The series text is in `src/content/build-your-own/git`.
-
-The public companion repository github.com/farhad/byo-git is a copy of this folder: its files sit at the repository root and its workflow runs the same tests.
+Needs Go and `git` on the path. The tests run the real `git` against objects the code wrote, so a wrong byte shows up as a failure.
